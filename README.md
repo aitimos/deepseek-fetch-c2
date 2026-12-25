@@ -1,5 +1,7 @@
 # deepseek-fetch-c2（Go 版）
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
 以 DeepSeek chat 的 server tool (`deepseek_read_url`) 作为跳板实现的 C2 PoC，Go 重写版。
 
 ```
@@ -108,3 +110,7 @@ export DEEPSEEK_API_KEY=sk-...
 - API Key 通过环境变量读取，不写入代码。
 - 所有流量经第三方模型服务，可能被内容审核或记录；仅用于授权测试与协议研究。
 - 更换身份：删除本地 state 文件后启动；清空服务端数据：删除 `state/` 目录。
+
+## 许可证
+
+本项目采用 [MIT + No Capture License (MITNC-1.1)](LICENSE)（`LicenseRef-MITNC-1.1`，Source-Available License）。
