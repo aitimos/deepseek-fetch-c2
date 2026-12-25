@@ -4,11 +4,31 @@
 
 以 DeepSeek chat 的 server tool (`deepseek_read_url`) 作为跳板实现的 C2 PoC，Go 重写版。
 
+## 架构简介（拓扑与信任边界）
+
 ```
-客户机 implant ──调用──> DeepSeek 模型/服务端抓取器 ──GET──> teamserver
-   ^                                                             │
-   └────────── 201 响应正文(经模型原样转述 base64) ────────────────┘
+┌──────────────┐   HTTPS POST /anthropic/v1/messages   ┌──────────────────────┐
+│   implant    │ ─────────────────────────────────────> │  DeepSeek 推理服务    │
+│ (客户机侧)    │ <────── SSE(模型文字 + tool 元数据) ──── │  模型 + 服务端工具     │
+└──────────────┘                                        └──────────┬───────────┘
+                                                                    │ 服务端抓取器出网
+                                                                    │ GET (只有 GET)
+                                                                    ▼
+┌──────────────┐   HTTP /op/* (直接连)              ┌──────────────────────────┐
+│    tsctl     │ ─────────────────────────────────> │  teamserver (公网可达)    │
+│  (操作端)     │ <───────────────── JSON ────────── │  sessions/tasks/results  │
+└──────────────┘                                    └──────────────────────────┘
 ```
+
+三类主体职责与边界：
+
+| 主体 | 位置 | 能做什么 | 不能做什么 |
+|---|---|---|---|
+| `implant` | 目标客户机 | 主动出站访问 `api.deepseek.com`；本地执行命令、压缩/分片/编码与状态持久化 | 不直接连接 teamserver（由 DeepSeek 抓取器代访）；不接收任何入站连接 |
+| DeepSeek 服务端 | DeepSeek 云 | 运行模型；代替客户端发起 GET 抓取；将 2xx 正文送入模型上下文，并通过 SSE 返回结果元数据与模型转述 | 不向客户端明文返回网页正文（正文加密在 `signature`）；不能回调客户机或充当持久化信箱 |
+| `teamserver` | 公网可达地址（VPS/隧道/Serverless） | 接收抓取器 GET beacon；持久化 session/任务/结果；向 `tsctl` 提供 `/op/*` 管理接口；返回 **HTTP 201** 正文下发任务 | 不被 implant 直连；不能主动连接任何一方 |
+
+> **核心特点**：teamserver 侧看到的所有 `/c2` 请求均来自 DeepSeek 服务端抓取器出口 IP，而非 implant 所在网络；抓取器仅发 GET、自动跟随 302、不向模型/客户端暴露 HTTP 状态码与响应头。完整上线/轮询/回传流程见 [docs/architecture.md](docs/architecture.md)。
 
 ## 目录结构（teamserver 与 implant 完全分开）
 
