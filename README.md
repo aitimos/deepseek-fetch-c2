@@ -2,7 +2,7 @@
 
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
-以 DeepSeek chat 的 server tool (`deepseek_read_url`) 作为跳板实现的 C2 PoC，Go 重写版。
+本项目是一个用于安全研究的 Go 语言 C2 PoC，验证在仅放行大模型 API 出站白名单的网络环境中，借助 DeepSeek Chat 服务端网页抓取工具（`deepseek_read_url`）作为跳板实现无直连双向通信的可行性。项目基于 Go 标准库实现了 `teamserver`、`implant` 与 `tsctl` 三端分离组件，打通了自动上线、离线任务队列、跨平台命令执行、zlib 压缩并发分片回传、重试去重与落盘持久化，并附带抓取器边界实测及 Chat 工具与独立 Fetch API 对比文档（仅限授权测试与防御研究）。
 
 ## 架构简介（拓扑与信任边界）
 
@@ -70,6 +70,12 @@ export DEEPSEEK_API_KEY=sk-...
 ```
 
 公网暴露：可直接部署在具备公网 IP 的主机；本地联调可用 `cloudflared tunnel --url http://127.0.0.1:8899 --protocol http2`。
+
+### 运行演示
+
+![运行演示：teamserver 启动、cloudflared 隧道、implant 上线轮询与 tsctl 命令执行](assets/screenshot_1.png)
+
+> 左上：`make build` 与 `teamserver` 本地监听；右上：`cloudflared` 隧道暴露；左下：`implant` 经 DeepSeek 服务端抓取器上线、轮询并执行任务回传；右下：`tsctl --list` 查看在线会话，并通过 `--exec whoami` 下发命令与取回回显。
 
 ## 参数
 
